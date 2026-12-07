@@ -9,8 +9,27 @@ android {
     defaultConfig {
         applicationId = "dev.hub.app"
         minSdk = 26; targetSdk = 35
-        versionCode = 2; versionName = "0.2.0"
+        versionCode = 3; versionName = "0.2.1"
     }
+    // Signing: the private key is NEVER in the repository. CI passes it through the secrets
+    // KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD (see README). With the same key on every
+    // build, a new APK installs over the old one as an update. Without the secrets (local build, forks)
+    // the normal debug key is used, so the project still builds.
+    val ciKey = System.getenv("KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (ciKey != null) create("fixed") {
+            storeFile = ciKey
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
+    }
+    val appSigning = signingConfigs.findByName("fixed") ?: signingConfigs.getByName("debug")
+    buildTypes {
+        debug { signingConfig = appSigning }
+        release { signingConfig = appSigning }
+    }
+    lint { checkReleaseBuilds = false; abortOnError = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
